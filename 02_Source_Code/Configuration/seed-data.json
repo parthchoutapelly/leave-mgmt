@@ -1,0 +1,51 @@
+{
+  "employees": [
+    {
+      "employee_id": "EMP001",
+      "name": "Test Employee",
+      "email": "employee@example.com",
+      "role": "EMPLOYEE",
+      "manager_id": "MGR001",
+      "manager_email": "manager@example.com",
+      "department": "Engineering"
+    },
+    {
+      "employee_id": "MGR001",
+      "name": "Test Manager",
+      "email": "manager@example.com",
+      "role": "MANAGER",
+      "manager_id": "HR001",
+      "manager_email": "hr@example.com",
+      "department": "Engineering"
+    },
+    {
+      "employee_id": "HR001",
+      "name": "Test HR",
+      "email": "hr@example.com",
+      "role": "HR",
+      "manager_id": "",
+      "manager_email": "",
+      "department": "Human Resources"
+    }
+  ],
+  "leave_balances": [
+    {
+      "employee_id": "EMP001",
+      "leave_type": "ANNUAL",
+      "total_quota": 20,
+      "used": 0,
+      "remaining": 20,
+      "carry_forward": 0,
+      "year": 2026
+    },
+    {
+      "employee_id": "EMP001",
+      "leave_type": "SICK",
+      "total_quota": 10,
+      "used": 0,
+      "remaining": 10,
+      "carry_forward": 0,
+      "year": 2026
+    }
+  ]
+}
