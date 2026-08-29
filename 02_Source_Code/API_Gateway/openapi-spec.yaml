@@ -1,0 +1,302 @@
+openapi: "3.0.1"
+info:
+  title: "Smart Leave & Absence Management API"
+  description: "REST API for the serverless leave management system. All Lambda integrations use AWS_PROXY (Lambda Proxy Integration)."
+  version: "1.0.0"
+
+servers:
+  - url: "API_BASE_URL"
+    description: "Deployed API Gateway stage"
+
+paths:
+  /leave/submit:
+    post:
+      summary: Submit a leave request
+      operationId: submitLeaveRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveSubmitRequest"
+            example:
+              employee_id: "EMP001"
+              leave_type: "ANNUAL"
+              start_date: "2026-09-01"
+              end_date: "2026-09-05"
+              days: 5
+              reason: "Family vacation"
+      responses:
+        "200":
+          description: Leave request submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveSubmitResponse"
+        "400":
+          description: Validation error
+        "404":
+          description: Employee not found
+        "422":
+          description: Insufficient leave balance
+      x-amazon-apigateway-integration:
+        type: AWS_PROXY
+        httpMethod: POST
+        uri: "arn:aws:apigateway:REGION:lambda:path/2015-03-31/functions/SUBMIT_LAMBDA_ARN/invocations"
+    options:
+      summary: CORS preflight
+      responses:
+        "200":
+          $ref: "#/components/responses/CORSResponse"
+      x-amazon-apigateway-integration:
+        type: MOCK
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: "200"
+            responseParameters:
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+
+  /leave/balance/{employee_id}:
+    get:
+      summary: Get leave balance for an employee
+      operationId: getLeaveBalance
+      parameters:
+        - name: employee_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "EMP001"
+      responses:
+        "200":
+          description: Leave balances returned
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaveBalance"
+        "404":
+          description: No balance found
+      x-amazon-apigateway-integration:
+        type: AWS_PROXY
+        httpMethod: POST
+        uri: "arn:aws:apigateway:REGION:lambda:path/2015-03-31/functions/BALANCE_LAMBDA_ARN/invocations"
+    options:
+      summary: CORS preflight
+      responses:
+        "200":
+          $ref: "#/components/responses/CORSResponse"
+      x-amazon-apigateway-integration:
+        type: MOCK
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: "200"
+            responseParameters:
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,OPTIONS'"
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+
+  /leave/history/{employee_id}:
+    get:
+      summary: Get leave request history for an employee
+      operationId: getLeaveHistory
+      parameters:
+        - name: employee_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "EMP001"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Leave history returned (most recent first)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaveRequest"
+      x-amazon-apigateway-integration:
+        type: AWS_PROXY
+        httpMethod: POST
+        uri: "arn:aws:apigateway:REGION:lambda:path/2015-03-31/functions/HISTORY_LAMBDA_ARN/invocations"
+    options:
+      summary: CORS preflight
+      responses:
+        "200":
+          $ref: "#/components/responses/CORSResponse"
+      x-amazon-apigateway-integration:
+        type: MOCK
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: "200"
+            responseParameters:
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,OPTIONS'"
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+
+  /leave/approve:
+    get:
+      summary: Process an approval token (manager/HR clicks email link)
+      operationId: processApprovalToken
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: decision
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [APPROVE, REJECT]
+      responses:
+        "200":
+          description: HTML confirmation page
+          content:
+            text/html:
+              schema:
+                type: string
+        "400":
+          description: Bad request
+        "404":
+          description: Token not found
+        "409":
+          description: Decision already recorded
+        "410":
+          description: Token expired
+      x-amazon-apigateway-integration:
+        type: AWS_PROXY
+        httpMethod: POST
+        uri: "arn:aws:apigateway:REGION:lambda:path/2015-03-31/functions/APPROVE_LAMBDA_ARN/invocations"
+    options:
+      summary: CORS preflight
+      responses:
+        "200":
+          $ref: "#/components/responses/CORSResponse"
+      x-amazon-apigateway-integration:
+        type: MOCK
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: "200"
+            responseParameters:
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,OPTIONS'"
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+
+components:
+  schemas:
+    LeaveSubmitRequest:
+      type: object
+      required: [employee_id, leave_type, start_date, end_date, days, reason]
+      properties:
+        employee_id:
+          type: string
+        leave_type:
+          type: string
+          enum: [ANNUAL, SICK]
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        days:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+
+    LeaveSubmitResponse:
+      type: object
+      properties:
+        request_id:
+          type: string
+        status:
+          type: string
+          enum: [PENDING]
+        message:
+          type: string
+
+    LeaveBalance:
+      type: object
+      properties:
+        employee_id:
+          type: string
+        leave_type:
+          type: string
+        total_quota:
+          type: integer
+        used:
+          type: integer
+        remaining:
+          type: integer
+        carry_forward:
+          type: integer
+        year:
+          type: integer
+
+    LeaveRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+        employee_id:
+          type: string
+        leave_type:
+          type: string
+        start_date:
+          type: string
+        end_date:
+          type: string
+        days:
+          type: integer
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+        manager_decision:
+          type: string
+          nullable: true
+        hr_decision:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+  responses:
+    CORSResponse:
+      description: CORS preflight response
+      headers:
+        Access-Control-Allow-Origin:
+          schema:
+            type: string
+        Access-Control-Allow-Headers:
+          schema:
+            type: string
+        Access-Control-Allow-Methods:
+          schema:
+            type: string

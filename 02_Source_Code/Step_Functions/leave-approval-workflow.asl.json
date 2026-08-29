@@ -1,0 +1,252 @@
+{
+  "Comment": "Smart Leave & Absence Management — Two-stage approval workflow (Manager + HR for >3 days). Uses Choice-state polling: processApprovalToken Lambda writes decision to DynamoDB; Step Functions polls the leave_requests record on each Wait cycle.",
+  "StartAt": "GenerateManagerToken",
+  "States": {
+
+    "GenerateManagerToken": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${GenerateApprovalTokenArn}",
+        "Payload": {
+          "request_id.$": "$.request_id",
+          "approver_role": "MANAGER",
+          "approver_email.$": "$.manager_email"
+        }
+      },
+      "ResultSelector": {
+        "token.$": "$.Payload.token",
+        "approve_url.$": "$.Payload.approve_url",
+        "reject_url.$": "$.Payload.reject_url"
+      },
+      "ResultPath": "$.manager_token",
+      "Next": "SendManagerEmail"
+    },
+
+    "SendManagerEmail": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SendApprovalEmailArn}",
+        "Payload": {
+          "approver_email.$": "$.manager_email",
+          "approver_role": "MANAGER",
+          "approve_url.$": "$.manager_token.approve_url",
+          "reject_url.$": "$.manager_token.reject_url",
+          "request_id.$": "$.request_id",
+          "employee_name.$": "$.employee_name",
+          "leave_type.$": "$.leave_type",
+          "start_date.$": "$.start_date",
+          "end_date.$": "$.end_date",
+          "days.$": "$.days"
+        }
+      },
+      "ResultPath": null,
+      "Next": "WaitForManagerDecision"
+    },
+
+    "WaitForManagerDecision": {
+      "Type": "Wait",
+      "Seconds": 60,
+      "Next": "CheckManagerDecision"
+    },
+
+    "CheckManagerDecision": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${GetLeaveRequestStatusArn}",
+        "Payload": {
+          "request_id.$": "$.request_id"
+        }
+      },
+      "ResultSelector": {
+        "manager_decision.$": "$.Payload.manager_decision",
+        "hr_decision.$": "$.Payload.hr_decision"
+      },
+      "ResultPath": "$.current_status",
+      "Next": "ManagerDecisionChoice"
+    },
+
+    "ManagerDecisionChoice": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.current_status.manager_decision",
+          "StringEquals": "APPROVE",
+          "Next": "CheckDaysThreshold"
+        },
+        {
+          "Variable": "$.current_status.manager_decision",
+          "StringEquals": "REJECT",
+          "Next": "MarkRequestRejected"
+        }
+      ],
+      "Default": "WaitForManagerDecision"
+    },
+
+    "CheckDaysThreshold": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.days",
+          "NumericGreaterThan": 3,
+          "Next": "GenerateHRToken"
+        }
+      ],
+      "Default": "UpdateLeaveBalance"
+    },
+
+    "GenerateHRToken": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${GenerateApprovalTokenArn}",
+        "Payload": {
+          "request_id.$": "$.request_id",
+          "approver_role": "HR",
+          "approver_email.$": "$.hr_email"
+        }
+      },
+      "ResultSelector": {
+        "token.$": "$.Payload.token",
+        "approve_url.$": "$.Payload.approve_url",
+        "reject_url.$": "$.Payload.reject_url"
+      },
+      "ResultPath": "$.hr_token",
+      "Next": "SendHREmail"
+    },
+
+    "SendHREmail": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SendApprovalEmailArn}",
+        "Payload": {
+          "approver_email.$": "$.hr_email",
+          "approver_role": "HR",
+          "approve_url.$": "$.hr_token.approve_url",
+          "reject_url.$": "$.hr_token.reject_url",
+          "request_id.$": "$.request_id",
+          "employee_name.$": "$.employee_name",
+          "leave_type.$": "$.leave_type",
+          "start_date.$": "$.start_date",
+          "end_date.$": "$.end_date",
+          "days.$": "$.days"
+        }
+      },
+      "ResultPath": null,
+      "Next": "WaitForHRDecision"
+    },
+
+    "WaitForHRDecision": {
+      "Type": "Wait",
+      "Seconds": 60,
+      "Next": "CheckHRDecision"
+    },
+
+    "CheckHRDecision": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${GetLeaveRequestStatusArn}",
+        "Payload": {
+          "request_id.$": "$.request_id"
+        }
+      },
+      "ResultSelector": {
+        "manager_decision.$": "$.Payload.manager_decision",
+        "hr_decision.$": "$.Payload.hr_decision"
+      },
+      "ResultPath": "$.current_status",
+      "Next": "HRDecisionChoice"
+    },
+
+    "HRDecisionChoice": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.current_status.hr_decision",
+          "StringEquals": "APPROVE",
+          "Next": "UpdateLeaveBalance"
+        },
+        {
+          "Variable": "$.current_status.hr_decision",
+          "StringEquals": "REJECT",
+          "Next": "MarkRequestRejected"
+        }
+      ],
+      "Default": "WaitForHRDecision"
+    },
+
+    "UpdateLeaveBalance": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${UpdateLeaveBalanceArn}",
+        "Payload": {
+          "request_id.$": "$.request_id",
+          "employee_id.$": "$.employee_id",
+          "leave_type.$": "$.leave_type",
+          "days.$": "$.days"
+        }
+      },
+      "ResultPath": null,
+      "Next": "SendApprovedEmail"
+    },
+
+    "MarkRequestRejected": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${MarkRequestRejectedArn}",
+        "Payload": {
+          "request_id.$": "$.request_id"
+        }
+      },
+      "ResultPath": null,
+      "Next": "SendRejectedEmail"
+    },
+
+    "SendApprovedEmail": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SendResultEmailArn}",
+        "Payload": {
+          "employee_email.$": "$.employee_email",
+          "employee_name.$": "$.employee_name",
+          "request_id.$": "$.request_id",
+          "leave_type.$": "$.leave_type",
+          "start_date.$": "$.start_date",
+          "end_date.$": "$.end_date",
+          "days.$": "$.days",
+          "final_status": "APPROVED"
+        }
+      },
+      "ResultPath": null,
+      "End": true
+    },
+
+    "SendRejectedEmail": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SendResultEmailArn}",
+        "Payload": {
+          "employee_email.$": "$.employee_email",
+          "employee_name.$": "$.employee_name",
+          "request_id.$": "$.request_id",
+          "leave_type.$": "$.leave_type",
+          "start_date.$": "$.start_date",
+          "end_date.$": "$.end_date",
+          "days.$": "$.days",
+          "final_status": "REJECTED"
+        }
+      },
+      "ResultPath": null,
+      "End": true
+    }
+
+  }
+}
