@@ -10,7 +10,7 @@ A serverless leave management system built entirely on AWS. Employees submit lea
 
 | Service | Role |
 |---------|------|
-| **Amazon DynamoDB** | Primary data store — 4 tables (employees, leave_balances, leave_requests, approval_tokens) |
+| **Amazon DynamoDB** | Primary data store — 4 tables (leave_employees, leave_balances, leave_requests, approval_tokens) |
 | **AWS Lambda** | Business logic — 8 Python 3 functions |
 | **AWS Step Functions** | Approval workflow orchestration — Choice states poll DynamoDB for manager/HR decisions |
 | **Amazon API Gateway** | HTTP API — 4 REST routes exposing Lambda functions to the frontend |
@@ -31,7 +31,7 @@ API Gateway
     │
     ▼
 submitLeaveRequest (Lambda)
-    ├── Reads:  employees table         → validates employee, fetches manager_id + manager_email
+    ├── Reads:  leave_employees table    → validates employee, fetches manager_id + manager_email
     ├── Writes: leave_requests table    → new record, status = PENDING
     └── Starts: Step Functions execution (passes full request context)
 ```
@@ -115,7 +115,7 @@ See `02_Source_Code/Configuration/schema.md` for full attribute definitions.
 
 | Table | PK | SK | Purpose |
 |-------|----|----|---------|
-| `employees` | `employee_id` | — | User directory |
+| `leave_employees` | `employee_id` | — | User directory |
 | `leave_balances` | `employee_id` | `leave_type` | Annual/Sick balances per employee |
 | `leave_requests` | `request_id` | — | All submitted requests + approval decisions |
 | `approval_tokens` | `token` | — | Short-lived tokens for email-based approval links |
@@ -126,7 +126,7 @@ See `02_Source_Code/Configuration/schema.md` for full attribute definitions.
 
 | Function | Trigger | Tables touched |
 |----------|---------|----------------|
-| `submitLeaveRequest` | API Gateway POST | employees (R), leave_requests (W) |
+| `submitLeaveRequest` | API Gateway POST | leave_employees (R), leave_requests (W) |
 | `getLeaveBalance` | API Gateway GET | leave_balances (R) |
 | `getLeaveHistory` | API Gateway GET | leave_requests (R via GSI) |
 | `generateApprovalToken` | Step Functions Task | approval_tokens (W) |

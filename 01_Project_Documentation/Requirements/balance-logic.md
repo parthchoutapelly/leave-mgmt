@@ -39,7 +39,7 @@ days >  3  →  Manager + HR
 
 The `submitLeaveRequest` Lambda performs these checks before writing to DynamoDB:
 
-1. `employee_id` exists in `employees` table.
+1. `employee_id` exists in `leave_employees` table.
 2. `leave_type` is one of `ANNUAL` or `SICK`.
 3. `start_date` <= `end_date`.
 4. `days` > 0.

@@ -2,8 +2,19 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 /**
+ * Derive role from employee ID prefix.
+ * MGR* → manager, HR* → hr, everything else → employee
+ */
+function getRoleFromId(id) {
+  if (id.startsWith("MGR")) return "manager";
+  if (id.startsWith("HR")) return "hr";
+  return "employee";
+}
+
+/**
  * LoginPage — employee enters their employee_id to proceed.
- * Stores the ID in localStorage and redirects to /dashboard.
+ * Stores the ID and role in localStorage and redirects to the
+ * appropriate dashboard based on role.
  */
 export default function LoginPage() {
   const [employeeId, setEmployeeId] = useState("");
@@ -17,8 +28,13 @@ export default function LoginPage() {
       setError("Please enter your Employee ID.");
       return;
     }
+    const role = getRoleFromId(id);
     localStorage.setItem("employee_id", id);
-    navigate("/dashboard");
+    localStorage.setItem("employee_role", role);
+
+    if (role === "manager") navigate("/manager");
+    else if (role === "hr") navigate("/hr");
+    else navigate("/dashboard");
   }
 
   return (
@@ -52,7 +68,7 @@ export default function LoginPage() {
           >
             LeaveMS
           </h1>
-          <p style={{ marginTop: 4 }}>Smart Leave & Absence Management</p>
+          <p style={{ marginTop: 4 }}>Smart Leave &amp; Absence Management</p>
         </div>
 
         {/* Card */}
@@ -71,7 +87,7 @@ export default function LoginPage() {
                 id="employee_id"
                 type="text"
                 className="form-control"
-                placeholder="e.g. EMP001"
+                placeholder="e.g. EMP001, MGR001, HR001"
                 value={employeeId}
                 onChange={(e) => {
                   setEmployeeId(e.target.value);
@@ -87,13 +103,16 @@ export default function LoginPage() {
                   {error}
                 </p>
               )}
-              <p className="form-hint">
-                Use one of: EMP001, MGR001, HR001 (test accounts)
+              <p className="form-hint" style={{ marginTop: 6 }}>
+                <span className="role-badge role-badge--employee">EMP001</span> Employee &nbsp;
+                <span className="role-badge role-badge--manager">MGR001</span> Manager &nbsp;
+                <span className="role-badge role-badge--hr">HR001</span> HR
               </p>
             </div>
 
             <button
               type="submit"
+              id="login-submit-btn"
               className="btn btn-primary"
               style={{ width: "100%", justifyContent: "center" }}
             >

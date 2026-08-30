@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import BalanceCard from "../components/BalanceCard";
@@ -19,15 +19,9 @@ export default function DashboardPage() {
   const [balanceError, setBalanceError] = useState("");
   const [historyError, setHistoryError] = useState("");
 
-  useEffect(() => {
-    if (!employeeId) {
-      navigate("/");
-      return;
-    }
-    fetchData();
-  }, [employeeId]);
+  const fetchData = useCallback(async () => {
+    if (!employeeId) return;
 
-  async function fetchData() {
     // Balance
     setBalanceLoading(true);
     setBalanceError("");
@@ -51,7 +45,29 @@ export default function DashboardPage() {
     } finally {
       setHistoryLoading(false);
     }
-  }
+  }, [employeeId]);
+
+  useEffect(() => {
+    if (!employeeId) {
+      navigate("/");
+      return;
+    }
+    fetchData();
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        fetchData();
+      }
+    }
+
+    window.addEventListener("focus", fetchData);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("focus", fetchData);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [employeeId, navigate, fetchData]);
 
   return (
     <>

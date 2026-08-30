@@ -46,7 +46,7 @@ Triggered by `submitLeaveRequest` Lambda via `sfn:StartExecution`:
   "employee_email": "employee@example.com",
   "manager_id":     "MGR001",
   "manager_email":  "manager@example.com",
-  "hr_email":       "<HR email from employees table>",
+  "hr_email":       "<HR email from leave_employees table>",
   "leave_type":     "ANNUAL",
   "start_date":     "2026-09-01",
   "end_date":       "2026-09-05",

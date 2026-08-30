@@ -5,7 +5,21 @@
  * Set VITE_API_BASE_URL in .env to the deployed API Gateway endpoint.
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "API_BASE_URL";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+
+/**
+ * Manager → Team mapping for demo purposes.
+ * In a production system this would come from an HR directory API.
+ * Format: { manager_id: [employee_id, ...] }
+ */
+export const MANAGER_TEAM_MAP = {
+  MGR001: ["EMP001", "EMP002", "EMP003"],
+};
+
+/**
+ * HR officers see all employees' requests.
+ */
+export const ALL_EMPLOYEE_IDS = ["EMP001", "EMP002", "EMP003"];
 
 /**
  * Internal helper — wraps fetch with JSON handling and error normalisation.
@@ -13,10 +27,11 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "API_BASE_URL";
 async function request(method, path, body = null) {
   const options = {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: {},
   };
 
   if (body) {
+    options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
 
@@ -51,14 +66,40 @@ export function getLeaveBalance(employeeId) {
 /**
  * Fetch leave request history for an employee.
  * @param {string} employeeId
- * @param {number} [limit=20]
+ * @param {number} [limit=50]
  * @returns {Promise<Array>}
  */
-export function getLeaveHistory(employeeId, limit = 20) {
+export function getLeaveHistory(employeeId, limit = 50) {
   return request(
     "GET",
     `/leave/history/${encodeURIComponent(employeeId)}?limit=${limit}`
   );
+}
+
+/**
+ * Fetch leave history for all employees in a list (for manager/HR views).
+ * Returns a flat, deduplicated, sorted array of requests.
+ * @param {string[]} employeeIds
+ * @returns {Promise<Array>}
+ */
+export async function getTeamRequests(employeeIds) {
+  const results = await Promise.allSettled(
+    employeeIds.map((id) => getLeaveHistory(id, 50))
+  );
+
+  const allRequests = [];
+  for (const result of results) {
+    if (result.status === "fulfilled" && Array.isArray(result.value)) {
+      allRequests.push(...result.value);
+    }
+  }
+
+  // Sort by created_at descending
+  return allRequests.sort((a, b) => {
+    const ta = a.created_at || a.updated_at || "";
+    const tb = b.created_at || b.updated_at || "";
+    return tb.localeCompare(ta);
+  });
 }
 
 /**
@@ -68,4 +109,27 @@ export function getLeaveHistory(employeeId, limit = 20) {
  */
 export function submitLeaveRequest(payload) {
   return request("POST", "/leave/submit", payload);
+}
+
+/**
+ * Manager records a decision on a leave request.
+ * Kicks off (or re-evaluates) the Step Functions workflow.
+ * @param {string} requestId
+ * @param {"APPROVED"|"REJECTED"} decision
+ * @returns {Promise<{ message, request_id, decision, execution_arn }>}
+ */
+export function managerDecide(requestId, decision) {
+  const path = decision === "APPROVED" ? "/manager/approve" : "/manager/reject";
+  return request("POST", path, { request_id: requestId, decision });
+}
+
+/**
+ * HR officer records a decision on an escalated leave request.
+ * @param {string} requestId
+ * @param {"APPROVED"|"REJECTED"} decision
+ * @returns {Promise<{ message, request_id, decision, execution_arn }>}
+ */
+export function hrDecide(requestId, decision) {
+  const path = decision === "APPROVED" ? "/hr/approve" : "/hr/reject";
+  return request("POST", path, { request_id: requestId, decision });
 }

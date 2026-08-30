@@ -37,7 +37,7 @@ CORS is enabled on all routes.
 | Code | Reason |
 |------|--------|
 | 400 | Missing required field / invalid leave_type |
-| 404 | employee_id not found in employees table |
+| 404 | employee_id not found in leave_employees table |
 | 422 | Insufficient leave balance |
 
 ### Side Effects

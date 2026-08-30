@@ -34,7 +34,7 @@
 
 ## EC-005: Employee Not Found at Submission
 
-**Scenario:** A request is submitted with an `employee_id` that does not exist in `employees`.
+**Scenario:** A request is submitted with an `employee_id` that does not exist in `leave_employees`.
 
 **Behaviour:** `submitLeaveRequest` returns HTTP 404: `"Employee not found."`. No record is written.
 

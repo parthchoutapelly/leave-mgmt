@@ -50,7 +50,7 @@ leave-mgmt/
 
 | Table | Purpose |
 |-------|---------|
-| `employees` | Employee directory with roles (EMPLOYEE/MANAGER/HR) |
+| `leave_employees` | Employee directory with roles (EMPLOYEE/MANAGER/HR) |
 | `leave_balances` | Per-employee annual/sick quotas and usage |
 | `leave_requests` | All requests with status and approval decisions |
 | `approval_tokens` | Short-lived tokens enabling email-link approvals |
@@ -71,13 +71,13 @@ leave-mgmt/
 
 ## Environment Variables (Lambda)
 
-| Variable | Used by |
-|----------|---------|
-| `EMPLOYEES_TABLE` | submitLeaveRequest |
-| `LEAVE_BALANCES_TABLE` | getLeaveBalance, submitLeaveRequest, updateLeaveBalance |
-| `LEAVE_REQUESTS_TABLE` | submitLeaveRequest, getLeaveHistory, processApprovalToken |
-| `APPROVAL_TOKENS_TABLE` | generateApprovalToken, processApprovalToken |
-| `STATE_MACHINE_ARN` | submitLeaveRequest |
-| `SES_SENDER` | sendApprovalEmail, sendResultEmail |
-| `API_BASE_URL` | generateApprovalToken (constructs approve/reject URLs) |
-| `HR_THRESHOLD_DAYS` | Step Functions (Choice state condition, default: 3) |
+| Variable | Deployed value (example) | Used by |
+|----------|--------------------------|---------|
+| `EMPLOYEES_TABLE` | `leave_employees` | submitLeaveRequest |
+| `LEAVE_BALANCES_TABLE` | `leave_balances` | getLeaveBalance, submitLeaveRequest, updateLeaveBalance |
+| `LEAVE_REQUESTS_TABLE` | `leave_requests` | submitLeaveRequest, getLeaveHistory, processApprovalToken |
+| `APPROVAL_TOKENS_TABLE` | `approval_tokens` | generateApprovalToken, processApprovalToken |
+| `STATE_MACHINE_ARN` | `arn:aws:states:…:stateMachine:LeaveApprovalWorkflow` | submitLeaveRequest |
+| `SES_SENDER` | `noreply@yourdomain.com` | sendApprovalEmail, sendResultEmail |
+| `API_BASE_URL` | `https://….execute-api.ap-south-1.amazonaws.com/prod` | generateApprovalToken |
+| `HR_THRESHOLD_DAYS` | `3` | Step Functions (Choice state condition) |

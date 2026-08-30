@@ -1,6 +1,6 @@
 # DynamoDB Schema
 
-## 1. employees
+## 1. leave_employees
 
 | Attribute | Type | Description |
 |---|---|---|
