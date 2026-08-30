@@ -1,7 +1,7 @@
 openapi: "3.0.1"
 info:
   title: "Smart Leave & Absence Management API"
-  description: "REST API for the serverless leave management system. All Lambda integrations use AWS_PROXY (Lambda Proxy Integration)."
+  description: "HTTP API for the serverless leave management system. All Lambda integrations use AWS_PROXY (Lambda Proxy Integration)."
   version: "1.0.0"
 
 servers:
