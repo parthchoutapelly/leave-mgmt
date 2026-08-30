@@ -15,5 +15,12 @@ __pycache__/
 .venv/
 venv/
 
-# AWS Lambda generated deployment packages
+# Node / Frontend builds
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Archives / deployment packages
+*.zip
 02_Source_Code/Lambda/**/*.zip

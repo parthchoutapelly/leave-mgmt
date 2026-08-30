@@ -200,7 +200,93 @@ paths:
             responseParameters:
               method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
               method.response.header.Access-Control-Allow-Methods: "'GET,OPTIONS'"
-              method.response.header.Access-Control-Allow-Origin: "'*'"
+  /manager/approve:
+    post:
+      summary: Manager approves a leave request
+      operationId: managerApprove
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+      responses:
+        "200":
+          description: Manager decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionResponse"
+      x-amazon-apigateway-integration:
+        type: AWS_PROXY
+        httpMethod: POST
+        uri: "arn:aws:apigateway:REGION:lambda:path/2015-03-31/functions/MANAGER_APPROVAL_LAMBDA_ARN/invocations"
+
+  /manager/reject:
+    post:
+      summary: Manager rejects a leave request
+      operationId: managerReject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+      responses:
+        "200":
+          description: Manager decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionResponse"
+      x-amazon-apigateway-integration:
+        type: AWS_PROXY
+        httpMethod: POST
+        uri: "arn:aws:apigateway:REGION:lambda:path/2015-03-31/functions/MANAGER_APPROVAL_LAMBDA_ARN/invocations"
+
+  /hr/approve:
+    post:
+      summary: HR approves an escalated leave request
+      operationId: hrApprove
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+      responses:
+        "200":
+          description: HR decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionResponse"
+      x-amazon-apigateway-integration:
+        type: AWS_PROXY
+        httpMethod: POST
+        uri: "arn:aws:apigateway:REGION:lambda:path/2015-03-31/functions/HR_APPROVAL_LAMBDA_ARN/invocations"
+
+  /hr/reject:
+    post:
+      summary: HR rejects an escalated leave request
+      operationId: hrReject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+      responses:
+        "200":
+          description: HR decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionResponse"
+      x-amazon-apigateway-integration:
+        type: AWS_PROXY
+        httpMethod: POST
+        uri: "arn:aws:apigateway:REGION:lambda:path/2015-03-31/functions/HR_APPROVAL_LAMBDA_ARN/invocations"
 
 components:
   schemas:
@@ -286,6 +372,26 @@ components:
         updated_at:
           type: string
           format: date-time
+
+    DecisionRequest:
+      type: object
+      required: [request_id, decision]
+      properties:
+        request_id:
+          type: string
+        decision:
+          type: string
+          enum: [APPROVED, APPROVE, REJECTED, REJECT]
+
+    DecisionResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        request_id:
+          type: string
+        decision:
+          type: string
 
   responses:
     CORSResponse:

@@ -9,7 +9,7 @@ A fully serverless, AWS-native leave management application. Employees submit le
 | Layer | Technology |
 |-------|-----------|
 | Frontend | React (Vite) |
-| API | Amazon API Gateway (REST) |
+| API | Amazon API Gateway (HTTP API v2) |
 | Business Logic | AWS Lambda (Python 3, boto3) |
 | Workflow | AWS Step Functions (Standard Workflow) |
 | Database | Amazon DynamoDB (4 tables) |
@@ -34,7 +34,7 @@ leave-mgmt/
 │   ├── Configuration/
 │   │   ├── schema.md                       # DynamoDB table definitions
 │   │   └── seed-data.json                  # Test employees & balances
-│   ├── Lambda/                             # 8 Lambda function handlers (Python 3)
+│   ├── Lambda/                             # 12 Lambda function handlers (Python 3)
 │   ├── Step_Functions/                     # ASL state machine definition
 │   ├── API_Gateway/                        # OpenAPI 3.0 spec
 │   └── Frontend/                           # React (Vite) application
@@ -77,7 +77,7 @@ leave-mgmt/
 | `LEAVE_BALANCES_TABLE` | `leave_balances` | getLeaveBalance, submitLeaveRequest, updateLeaveBalance |
 | `LEAVE_REQUESTS_TABLE` | `leave_requests` | submitLeaveRequest, getLeaveHistory, processApprovalToken |
 | `APPROVAL_TOKENS_TABLE` | `approval_tokens` | generateApprovalToken, processApprovalToken |
-| `STATE_MACHINE_ARN` | `arn:aws:states:…:stateMachine:LeaveApprovalWorkflow` | submitLeaveRequest |
+| `STATE_MACHINE_ARN` | `arn:aws:states:…:stateMachine:leave_approval_workflow` | submitLeaveRequest |
 | `SES_SENDER` | `noreply@yourdomain.com` | sendApprovalEmail, sendResultEmail |
 | `API_BASE_URL` | `https://….execute-api.ap-south-1.amazonaws.com/prod` | generateApprovalToken |
 | `HR_THRESHOLD_DAYS` | `3` | Step Functions (Choice state condition) |

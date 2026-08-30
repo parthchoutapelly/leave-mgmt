@@ -11,9 +11,9 @@ A serverless leave management system built entirely on AWS. Employees submit lea
 | Service | Role |
 |---------|------|
 | **Amazon DynamoDB** | Primary data store — 4 tables (leave_employees, leave_balances, leave_requests, approval_tokens) |
-| **AWS Lambda** | Business logic — 8 Python 3 functions |
+| **AWS Lambda** | Business logic — 12 Python 3 functions |
 | **AWS Step Functions** | Approval workflow orchestration — Choice states poll DynamoDB for manager/HR decisions |
-| **Amazon API Gateway** | HTTP API — 4 REST routes exposing Lambda functions to the frontend |
+| **Amazon API Gateway** | HTTP API — 8 routes exposing Lambda functions to the frontend |
 | **Amazon SES** | Email notifications — approval request emails to manager/HR; outcome emails to employee |
 | **AWS IAM** | Least-privilege roles for each Lambda and the Step Functions state machine |
 
@@ -50,17 +50,20 @@ Step Functions Execution starts
     └── Sends SES email to manager with Approve / Reject links (?token=...&decision=...)
     │
     ▼
-[WaitForManagerDecision] → Wait state (polls every N seconds)
+[WaitForManagerDecision] → Wait state (60s cycle)
     │
     ▼
-[CheckManagerDecision] → Choice state reads leave_requests.manager_decision
+[CheckManagerDecision] → Task invokes getLeaveRequestStatus (Lambda)
+    │
+    ▼
+[ManagerDecisionChoice] → Choice state reads manager_decision
     ├── Still null → loop back to WaitForManagerDecision
-    ├── REJECTED   → [UpdateFinalStatus] → sendResultEmail (Lambda) → END
-    └── APPROVED
+    ├── REJECT     → [MarkRequestRejected] (Lambda) → sendResultEmail (Lambda) → END
+    └── APPROVE
           │
           ▼
-        [CheckDays] → Choice state: days > 3?
-          ├── No (<=3 days) → [UpdateLeaveBalance] → sendResultEmail → END
+        [CheckDaysThreshold] → Choice state: days > 3?
+          ├── No (<=3 days) → [UpdateLeaveBalance] (Lambda) → sendApprovedEmail (Lambda) → END
           └── Yes (>3 days)
                 │
                 ▼
@@ -68,11 +71,13 @@ Step Functions Execution starts
                 │
               [SendHREmail] → sendApprovalEmail (to HR)
                 │
-              [WaitForHRDecision] → Wait + poll leave_requests.hr_decision
+              [WaitForHRDecision] → Wait 60s
                 │
-              [CheckHRDecision] → Choice
-                ├── REJECTED → [UpdateFinalStatus=REJECTED] → sendResultEmail → END
-                └── APPROVED → [UpdateLeaveBalance] → sendResultEmail → END
+              [CheckHRDecision] → Task invokes getLeaveRequestStatus (Lambda)
+                │
+              [HRDecisionChoice] → Choice state reads hr_decision
+                ├── REJECT  → [MarkRequestRejected] → sendResultEmail → END
+                └── APPROVE → [UpdateLeaveBalance] → sendApprovedEmail → END
 ```
 
 ### Manager/HR Clicks Email Link
@@ -126,13 +131,17 @@ See `02_Source_Code/Configuration/schema.md` for full attribute definitions.
 
 | Function | Trigger | Tables touched |
 |----------|---------|----------------|
-| `submitLeaveRequest` | API Gateway POST | leave_employees (R), leave_requests (W) |
-| `getLeaveBalance` | API Gateway GET | leave_balances (R) |
-| `getLeaveHistory` | API Gateway GET | leave_requests (R via GSI) |
+| `submitLeaveRequest` | API Gateway POST `/leave/submit` | leave_employees (R), leave_requests (W), leave_balances (R) |
+| `getLeaveBalance` | API Gateway GET `/leave/balance/{id}` | leave_balances (R) |
+| `getLeaveHistory` | API Gateway GET `/leave/history/{id}` | leave_requests (R via GSI) |
+| `processApprovalToken` | API Gateway GET `/leave/approve` | approval_tokens (R), leave_requests (R+W) |
+| `manager_approval` | API Gateway POST `/manager/approve`, `/manager/reject` | leave_requests (R+W) |
+| `hr_approval` | API Gateway POST `/hr/approve`, `/hr/reject` | leave_requests (R+W) |
 | `generateApprovalToken` | Step Functions Task | approval_tokens (W) |
 | `sendApprovalEmail` | Step Functions Task | — (SES only) |
-| `processApprovalToken` | API Gateway GET | approval_tokens (R), leave_requests (W) |
-| `updateLeaveBalance` | Step Functions Task | leave_balances (R+W) |
+| `getLeaveRequestStatus` | Step Functions Task | leave_requests (R) |
+| `updateLeaveBalance` | Step Functions Task | leave_balances (R+W), leave_requests (W) |
+| `markRequestRejected` | Step Functions Task | leave_requests (W) |
 | `sendResultEmail` | Step Functions Task | — (SES only) |
 
 ---

@@ -166,12 +166,76 @@ Returns an HTML page confirming the decision (suitable for display in a browser)
 
 ---
 
+## 5. Manager Approval / Rejection
+
+**POST** `/manager/approve`
+**POST** `/manager/reject`
+
+Called by the React Manager Dashboard to record an approval or rejection on a pending leave request.
+
+### Request Body (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `request_id` | string | yes | ID of the leave request |
+| `decision` | string | yes | `APPROVED` / `APPROVE` or `REJECTED` / `REJECT` |
+
+### Success Response — 200
+
+```json
+{
+  "message": "Manager decision recorded",
+  "request_id": "REQ-c0633992-bce7-4647-afdb-16d29e01e035",
+  "decision": "APPROVE"
+}
+```
+
+### Side Effects
+
+- Sets `leave_requests.manager_decision` to `APPROVE` or `REJECT`
+- Updates `leave_requests.updated_at`
+- The running Step Functions execution detects the decision on its next polling cycle (within 60s)
+
+---
+
+## 6. HR Approval / Rejection
+
+**POST** `/hr/approve`
+**POST** `/hr/reject`
+
+Called by the React HR Dashboard to record an approval or rejection on an escalated leave request (> 3 days).
+
+### Request Body (JSON)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `request_id` | string | yes | ID of the leave request |
+| `decision` | string | yes | `APPROVED` / `APPROVE` or `REJECTED` / `REJECT` |
+
+### Success Response — 200
+
+```json
+{
+  "message": "HR decision recorded",
+  "request_id": "REQ-1ce1bfa1-e11f-4e14-bf45-813af6a550bd",
+  "decision": "APPROVE"
+}
+```
+
+### Side Effects
+
+- Sets `leave_requests.hr_decision` to `APPROVE` or `REJECT`
+- Updates `leave_requests.updated_at`
+- The running Step Functions execution proceeds to `updateLeaveBalance` (if approved) or `markRequestRejected` (if rejected)
+
+---
+
 ## CORS
 
 All routes respond to `OPTIONS` preflight with:
 
 ```
 Access-Control-Allow-Origin: *
-Access-Control-Allow-Headers: Content-Type
+Access-Control-Allow-Headers: Content-Type, Authorization
 Access-Control-Allow-Methods: GET, POST, OPTIONS
 ```

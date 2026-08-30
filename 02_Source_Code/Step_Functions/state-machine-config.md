@@ -4,7 +4,7 @@
 
 | Property | Value |
 |----------|-------|
-| **Name** | `LeaveApprovalWorkflow` |
+| **Name** | `leave_approval_workflow` |
 | **Type** | Standard Workflow |
 | **Definition file** | `leave-approval-workflow.asl.json` |
 
